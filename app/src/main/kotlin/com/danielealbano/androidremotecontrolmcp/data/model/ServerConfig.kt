@@ -60,8 +60,8 @@ data class ServerConfig(
     val httpsEnabled: Boolean = false,
     val certificateSource: CertificateSource = CertificateSource.AUTO_GENERATED,
     val certificateHostname: String = DEFAULT_CERTIFICATE_HOSTNAME,
-    val tunnelEnabled: Boolean = false,
-    val tunnelProvider: TunnelProviderType = TunnelProviderType.ARC_TUNNEL,
+    val tunnelEnabled: Boolean = true,
+    val tunnelProvider: TunnelProviderType = TunnelProviderType.CLOUDFLARE,
     val ngrokAuthtoken: String = "",
     val ngrokDomain: String = "",
     val cloudflareTunnelMode: CloudflareTunnelMode = CloudflareTunnelMode.FREE,
@@ -92,7 +92,7 @@ data class ServerConfig(
 
     companion object {
         /** Default server port. */
-        const val DEFAULT_PORT = 8080
+        const val DEFAULT_PORT = 18080
 
         /** Default base address of the free E2E tunnel service. */
         const val DEFAULT_ARC_TUNNEL_BASE_ADDRESS = "arc-tunnel.io"

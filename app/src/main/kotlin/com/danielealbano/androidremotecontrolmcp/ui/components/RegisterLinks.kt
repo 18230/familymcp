@@ -18,7 +18,7 @@ enum class RegisterTarget(
     @StringRes val labelRes: Int,
     @StringRes val stepsRes: Int?,
 ) {
-    CLAUDE(R.string.register_target_claude, null),
+    CLAUDE(R.string.register_target_claude, R.string.register_kimi_steps),
     CHATGPT(R.string.register_target_chatgpt, R.string.register_chatgpt_steps),
     GEMINI(R.string.register_target_gemini, R.string.register_gemini_steps),
     ;
@@ -84,28 +84,27 @@ sealed interface TunnelUrl {
 
 /** The links, names and state of the "Register with" card. */
 object RegisterLinks {
-    /** ChatGPT's plugins page, where "+" then "Add custom MCP server" adds one (no link fills the form in). */
-    const val CHATGPT_URL = "https://chatgpt.com/plugins"
+    /** Coze (扣子) platform URL. */
+    const val CHATGPT_URL = "https://www.coze.cn"
 
-    /** Gemini's connectors page, where "+" adds a custom one (no link fills the form in). */
-    const val GEMINI_URL = "https://gemini.google.com/customize/connectors"
+    /** Aliyun Bailian (阿里云百炼) console URL. */
+    const val GEMINI_URL = "https://bailian.console.aliyun.com"
 
-    /** Claude's add-custom-connector dialog; `connectorName` and `connectorUrl` fill it in. */
-    private const val CLAUDE_ADD_URL = "https://claude.ai/customize/connectors?modal=add-custom-connector"
+    /** Kimi web URL. */
+    private const val CLAUDE_ADD_URL = "https://www.kimi.com"
 
-    private const val APP_NAME = "Android Remote Control"
+    private const val APP_NAME = "手机远控"
 
     /**
-     * The page [target]'s button opens: Claude's dialog filled in with [mcpUrl] and the [connectorName] (asked for only
-     * then), else the service's page.
+     * The page [target]'s button opens.
      */
     fun link(
         target: RegisterTarget,
-        mcpUrl: String,
-        connectorName: () -> String,
+        @Suppress("UNUSED_PARAMETER") mcpUrl: String,
+        @Suppress("UNUSED_PARAMETER") connectorName: () -> String,
     ): String =
         when (target) {
-            RegisterTarget.CLAUDE -> claudeUrl(connectorName(), mcpUrl)
+            RegisterTarget.CLAUDE -> CLAUDE_ADD_URL
             RegisterTarget.CHATGPT -> CHATGPT_URL
             RegisterTarget.GEMINI -> GEMINI_URL
         }

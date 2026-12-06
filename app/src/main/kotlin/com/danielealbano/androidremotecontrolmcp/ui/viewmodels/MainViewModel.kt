@@ -380,6 +380,12 @@ class MainViewModel
             }
         }
 
+        fun regenerateBearerToken() {
+            viewModelScope.launch(ioDispatcher) {
+                settingsRepository.generateNewBearerToken()
+            }
+        }
+
         fun updateNgrokAuthtoken(authtoken: String) {
             _ngrokAuthtokenInput.value = authtoken
             viewModelScope.launch(ioDispatcher) {

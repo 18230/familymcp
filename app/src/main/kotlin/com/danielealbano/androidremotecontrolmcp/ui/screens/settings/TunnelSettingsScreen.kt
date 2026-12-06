@@ -154,48 +154,50 @@ fun TunnelSettingsScreen(
             )
             Spacer(modifier = Modifier.height(4.dp))
             Column(modifier = Modifier.selectableGroup()) {
-                TunnelProviderType.entries.forEach { provider ->
-                    Row(
-                        modifier =
-                            Modifier
-                                .fillMaxWidth()
-                                .selectable(
-                                    selected = provider == serverConfig.tunnelProvider,
-                                    onClick = { viewModel.updateTunnelProvider(provider) },
-                                    role = Role.RadioButton,
-                                    enabled = isEnabled,
-                                ).padding(vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        RadioButton(
-                            selected = provider == serverConfig.tunnelProvider,
-                            onClick = null,
-                            enabled = isEnabled,
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        if (provider == TunnelProviderType.ARC_TUNNEL) {
-                            Column {
+                TunnelProviderType.entries
+                    .filter { it != TunnelProviderType.ARC_TUNNEL }
+                    .forEach { provider ->
+                        Row(
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .selectable(
+                                        selected = provider == serverConfig.tunnelProvider,
+                                        onClick = { viewModel.updateTunnelProvider(provider) },
+                                        role = Role.RadioButton,
+                                        enabled = isEnabled,
+                                    ).padding(vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            RadioButton(
+                                selected = provider == serverConfig.tunnelProvider,
+                                onClick = null,
+                                enabled = isEnabled,
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            if (provider == TunnelProviderType.ARC_TUNNEL) {
+                                Column {
+                                    Text(
+                                        text = stringResource(R.string.remote_access_provider_arc_tunnel),
+                                        style = MaterialTheme.typography.bodyLarge,
+                                    )
+                                    Text(
+                                        text = stringResource(R.string.remote_access_provider_arc_tunnel_desc),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            } else {
+                                Text(text = providerTitle(provider), style = MaterialTheme.typography.bodyLarge)
+                                Spacer(modifier = Modifier.width(8.dp))
                                 Text(
-                                    text = stringResource(R.string.remote_access_provider_arc_tunnel),
-                                    style = MaterialTheme.typography.bodyLarge,
-                                )
-                                Text(
-                                    text = stringResource(R.string.remote_access_provider_arc_tunnel_desc),
+                                    text = providerDescription(provider),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
-                        } else {
-                            Text(text = providerTitle(provider), style = MaterialTheme.typography.bodyLarge)
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = providerDescription(provider),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
                         }
                     }
-                }
             }
 
             // Cloudflare mode selector (Free vs Token)

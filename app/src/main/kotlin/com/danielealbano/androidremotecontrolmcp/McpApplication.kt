@@ -10,7 +10,6 @@ import com.danielealbano.androidremotecontrolmcp.data.repository.SettingsReposit
 import com.danielealbano.androidremotecontrolmcp.services.apps.AppIconCache
 import com.danielealbano.androidremotecontrolmcp.services.shell.ShizukuProviderSwitchImpl
 import com.danielealbano.androidremotecontrolmcp.services.tunnel.arctunnel.ArcTunnelServiceAlertsImpl
-import com.danielealbano.androidremotecontrolmcp.services.update.UpdateCheckScheduler
 import com.danielealbano.androidremotecontrolmcp.startup.runFlavorStartupMigrations
 import com.jakewharton.processphoenix.ProcessPhoenix
 import dagger.hilt.android.HiltAndroidApp
@@ -67,7 +66,6 @@ class McpApplication :
             settingsRepository.ensureAuthModelMigrated()
             settingsRepository.syncShizukuProvider()
         }
-        UpdateCheckScheduler.schedulePeriodic(this)
         Log.i(TAG, "Application initialized, notification channels created")
     }
 

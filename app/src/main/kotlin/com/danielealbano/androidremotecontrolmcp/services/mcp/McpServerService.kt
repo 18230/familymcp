@@ -35,6 +35,7 @@ import com.danielealbano.androidremotecontrolmcp.privacy.PrivacyModeManager
 import com.danielealbano.androidremotecontrolmcp.privacy.PrivacyModeStatus
 import com.danielealbano.androidremotecontrolmcp.privacy.PseudonymStore
 import com.danielealbano.androidremotecontrolmcp.privacy.ner.NerCache
+import com.danielealbano.androidremotecontrolmcp.services.accessibility.McpAccessibilityService
 import com.danielealbano.androidremotecontrolmcp.services.accessibility.ScreenStateSnapshotCache
 import com.danielealbano.androidremotecontrolmcp.services.notifications.McpNotificationListenerService
 import com.danielealbano.androidremotecontrolmcp.services.sharing.EphemeralFileLinkService
@@ -278,6 +279,7 @@ class McpServerService : Service() {
                     localhostTunnelPort = listenerRules.tunnelListenerPort(config),
                 )
             mcpServer?.start()
+            McpAccessibilityService.setServerActiveIndicator(config.toolCallIndicatorEnabled)
 
             // Warm the geolocation DB off the request path so the first /authorize doesn't pay the
             // one-time gzip-inflate + mmap cost. Best-effort; a failure just leaves it lazy.
@@ -371,6 +373,7 @@ class McpServerService : Service() {
     }
 
     override fun onDestroy() {
+        McpAccessibilityService.setServerActiveIndicator(false)
         // A start still in progress would bring the server, the tunnel and the Privacy Mode model up after this
         // teardown: cancel it and wait for it (it stops at its next suspension point) before releasing anything.
         if (!startTracker.cancelAndAwait()) {

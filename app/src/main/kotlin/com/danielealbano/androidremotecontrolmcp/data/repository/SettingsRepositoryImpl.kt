@@ -105,7 +105,7 @@ private fun mapPreferencesToServerConfig(prefs: Preferences): ServerConfig {
     val bindingAddressName = prefs[BINDING_ADDRESS_KEY] ?: BindingAddress.LOCALHOST.name
     val certificateSourceName = prefs[CERTIFICATE_SOURCE_KEY] ?: CertificateSource.AUTO_GENERATED.name
 
-    val tunnelProviderName = prefs[TUNNEL_PROVIDER_KEY] ?: TunnelProviderType.ARC_TUNNEL.name
+    val tunnelProviderName = prefs[TUNNEL_PROVIDER_KEY] ?: TunnelProviderType.CLOUDFLARE.name
     val cloudflareTunnelModeName =
         prefs[CLOUDFLARE_TUNNEL_MODE_KEY] ?: CloudflareTunnelMode.FREE.name
 
@@ -127,10 +127,10 @@ private fun mapPreferencesToServerConfig(prefs: Preferences): ServerConfig {
         certificateHostname =
             prefs[CERTIFICATE_HOSTNAME_KEY]
                 ?: ServerConfig.DEFAULT_CERTIFICATE_HOSTNAME,
-        tunnelEnabled = prefs[TUNNEL_ENABLED_KEY] ?: false,
+        tunnelEnabled = prefs[TUNNEL_ENABLED_KEY] ?: true,
         tunnelProvider =
             TunnelProviderType.entries.firstOrNull { it.name == tunnelProviderName }
-                ?: TunnelProviderType.ARC_TUNNEL,
+                ?: TunnelProviderType.CLOUDFLARE,
         ngrokAuthtoken = prefs[NGROK_AUTHTOKEN_KEY] ?: "",
         ngrokDomain = prefs[NGROK_DOMAIN_KEY] ?: "",
         cloudflareTunnelMode =

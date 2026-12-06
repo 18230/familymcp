@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -20,6 +19,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -38,42 +38,41 @@ fun ServerLogsSection(
     onShowMore: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    ElevatedCard(
-        modifier = modifier.fillMaxWidth(),
+    Column(
+        modifier = modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp),
     ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
                 text = stringResource(R.string.server_logs_title),
-                style = MaterialTheme.typography.titleLarge,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
             )
-
-            Spacer(modifier = Modifier.height(12.dp))
-
-            if (logs.isEmpty()) {
-                Text(
-                    text = stringResource(R.string.server_logs_empty),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(vertical = 16.dp),
-                )
-            } else {
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    logs.forEach { entry ->
-                        ServerLogEntryRow(entry = entry)
-                        HorizontalDivider()
-                    }
-                }
+            // Always shown: an empty recent section must still allow opening the full Logs page.
+            TextButton(onClick = onShowMore) {
+                Text(stringResource(R.string.server_logs_show_more))
             }
+        }
 
-            // Always shown: an empty recent card must still allow opening the full Logs page.
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End,
-            ) {
-                TextButton(onClick = onShowMore) {
-                    Text(stringResource(R.string.server_logs_show_more))
+        if (logs.isEmpty()) {
+            Text(
+                text = stringResource(R.string.server_logs_empty),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(vertical = 12.dp),
+            )
+        } else {
+            Spacer(modifier = Modifier.height(4.dp))
+            Column(modifier = Modifier.fillMaxWidth()) {
+                logs.forEach { entry ->
+                    ServerLogEntryRow(entry = entry)
+                    HorizontalDivider(
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
+                        thickness = 0.5.dp,
+                    )
                 }
             }
         }

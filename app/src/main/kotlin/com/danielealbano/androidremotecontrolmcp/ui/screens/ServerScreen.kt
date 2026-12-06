@@ -6,8 +6,10 @@ import android.content.ClipData
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -19,19 +21,22 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ElevatedCard
+import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -58,8 +63,6 @@ import com.danielealbano.androidremotecontrolmcp.ui.ApprovalActivity
 import com.danielealbano.androidremotecontrolmcp.ui.components.BatteryOptimizationCard
 import com.danielealbano.androidremotecontrolmcp.ui.components.CalloutCard
 import com.danielealbano.androidremotecontrolmcp.ui.components.ConnectionInfoCard
-import com.danielealbano.androidremotecontrolmcp.ui.components.PrivacyModeCard
-import com.danielealbano.androidremotecontrolmcp.ui.components.RegisterWithSection
 import com.danielealbano.androidremotecontrolmcp.ui.components.ServerLogsSection
 import com.danielealbano.androidremotecontrolmcp.ui.components.ServerStatusCard
 import com.danielealbano.androidremotecontrolmcp.ui.components.TopBarTitle
@@ -68,8 +71,8 @@ import com.danielealbano.androidremotecontrolmcp.ui.viewmodels.ArcTunnelViewMode
 import com.danielealbano.androidremotecontrolmcp.ui.viewmodels.ChannelViewModel
 import com.danielealbano.androidremotecontrolmcp.ui.viewmodels.LogsViewModel
 import com.danielealbano.androidremotecontrolmcp.ui.viewmodels.MainViewModel
-import com.danielealbano.androidremotecontrolmcp.ui.viewmodels.PrivacyViewModel
 import com.danielealbano.androidremotecontrolmcp.utils.NetworkUtils
+import com.danielealbano.androidremotecontrolmcp.utils.PermissionUtils
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -79,11 +82,10 @@ fun ServerScreen(
     onShowAllLogs: () -> Unit,
     onNavigateToNetworkSettings: () -> Unit,
     onNavigateToTunnelSettings: () -> Unit,
-    onOpenPrivacySettings: () -> Unit,
+    @Suppress("UNUSED_PARAMETER") onOpenPrivacySettings: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: MainViewModel = hiltViewModel(),
     channelViewModel: ChannelViewModel = hiltViewModel(),
-    privacyViewModel: PrivacyViewModel = hiltViewModel(),
     arcTunnelViewModel: ArcTunnelViewModel = hiltViewModel(),
     arcTunnelRenewalViewModel: ArcTunnelRenewalViewModel = hiltViewModel(),
 ) {
@@ -92,8 +94,6 @@ fun ServerScreen(
     val scope = rememberCoroutineScope()
     val logsViewModel: LogsViewModel = hiltViewModel()
 
-    val privacyConfig by privacyViewModel.privacyConfig.collectAsStateWithLifecycle()
-    val privacyCardDismissed by privacyViewModel.privacyCardDismissed.collectAsStateWithLifecycle()
     val serverConfig by viewModel.serverConfig.collectAsStateWithLifecycle()
     val serverStatus by viewModel.serverStatus.collectAsStateWithLifecycle()
     val recentServerLogs by logsViewModel.recentServerLogs.collectAsStateWithLifecycle()
@@ -103,7 +103,6 @@ fun ServerScreen(
     val isAccessibilityEnabled by viewModel.isAccessibilityEnabled.collectAsStateWithLifecycle()
     val isBatteryOptimizationIgnored by viewModel.isBatteryOptimizationIgnored.collectAsStateWithLifecycle()
     val pendingApprovalCount by viewModel.pendingApprovalCount.collectAsStateWithLifecycle()
-    val registerCardDismissed by viewModel.registerCardDismissed.collectAsStateWithLifecycle()
 
     val channelConfig by channelViewModel.eventChannelConfig.collectAsStateWithLifecycle()
     val channelStatus by channelViewModel.channelConnectionStatus.collectAsStateWithLifecycle()
@@ -114,44 +113,53 @@ fun ServerScreen(
 
     val deviceIp = remember(context) { NetworkUtils.getDeviceIpAddress(context) }
     val copiedToClipboardMessage = stringResource(R.string.copied_to_clipboard)
+    val tokenRegeneratedMessage = stringResource(R.string.token_regenerated)
     val serverDetailsClipLabel = stringResource(R.string.server_details_clip_label)
     var showChannelNotConfiguredDialog by remember { mutableStateOf(false) }
 
     Column(modifier = modifier.fillMaxSize()) {
         TopAppBar(
-            title = { TopBarTitle(stringResource(R.string.tab_server)) },
+            title = { TopBarTitle(stringResource(R.string.app_bar_title)) },
+            colors =
+                TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                ),
             windowInsets = WindowInsets(0),
         )
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant, thickness = 0.5.dp)
         Column(
             modifier =
                 Modifier
                     .weight(1f)
-                    .verticalScroll(rememberScrollState())
-                    .padding(16.dp),
+                    .background(MaterialTheme.colorScheme.surfaceContainerLowest)
+                    .verticalScroll(rememberScrollState()),
         ) {
             if (!isAccessibilityEnabled) {
-                PermissionWarningCard(onClick = onNavigateToPermissions)
-                Spacer(Modifier.height(16.dp))
+                Spacer(Modifier.height(8.dp))
+                PermissionWarningCard(
+                    onOpenAccessibilitySettings = { PermissionUtils.openAccessibilitySettings(context) },
+                    onNavigateToPermissions = onNavigateToPermissions,
+                )
             }
 
             if (!serverConfig.oauthEnabled && !serverConfig.bearerTokenEnabled) {
+                Spacer(Modifier.height(8.dp))
                 NoAuthWarningCard()
-                Spacer(Modifier.height(16.dp))
             }
 
             if (!isBatteryOptimizationIgnored) {
+                Spacer(Modifier.height(8.dp))
                 BatteryOptimizationCard(
                     onRequestExemption = { viewModel.requestBatteryOptimizationExemption() },
                 )
-                Spacer(Modifier.height(16.dp))
             }
 
             if (pendingApprovalCount > 0) {
+                Spacer(Modifier.height(8.dp))
                 PendingApprovalsCard(
                     count = pendingApprovalCount,
                     onClick = { context.startActivity(Intent(context, ApprovalActivity::class.java)) },
                 )
-                Spacer(Modifier.height(16.dp))
             }
 
             ArcTunnelServiceProblemCard(tunnelServiceProblem)
@@ -163,6 +171,7 @@ fun ServerScreen(
             )
 
             if (serverConfig.bindingAddress == BindingAddress.LOCALHOST && !serverConfig.tunnelEnabled) {
+                Spacer(Modifier.height(8.dp))
                 NetworkAccessSuggestionCard(
                     enabled = serverStatus is ServerStatus.Stopped,
                     onEnableFreeTunnel = {
@@ -178,24 +187,7 @@ fun ServerScreen(
                         onNavigateToTunnelSettings()
                     },
                 )
-                Spacer(Modifier.height(16.dp))
             }
-
-            if (!privacyConfig.enabled && !privacyCardDismissed) {
-                PrivacyModeCard(
-                    onSetupClick = onOpenPrivacySettings,
-                    onDismissClick = { privacyViewModel.dismissPrivacyCard() },
-                )
-                Spacer(Modifier.height(16.dp))
-            }
-
-            RegisterWithSection(
-                serverConfig = serverConfig,
-                tunnelStatus = tunnelStatus,
-                serverStatus = serverStatus,
-                dismissed = registerCardDismissed,
-                onDismiss = viewModel::dismissRegisterCard,
-            )
 
             ServerStatusCard(
                 serverStatus = serverStatus,
@@ -218,7 +210,13 @@ fun ServerScreen(
                 mcpBusy = renewal.inProgress,
             )
 
-            Spacer(Modifier.height(16.dp))
+            Box(
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .height(8.dp)
+                        .background(MaterialTheme.colorScheme.background),
+            )
 
             ConnectionInfoCard(
                 bindingAddress = serverConfig.bindingAddress,
@@ -233,6 +231,10 @@ fun ServerScreen(
                 renewal = renewal,
                 onCancelRenewal = { viewModel.stopServer(context) },
                 onRetryRenewal = arcTunnelRenewalViewModel::retry,
+                onRegenerateToken = {
+                    viewModel.regenerateBearerToken()
+                    Toast.makeText(context, tokenRegeneratedMessage, Toast.LENGTH_SHORT).show()
+                },
                 specificAddressRefused = listenerCheck.specificAddressError != null,
                 onCopyAll = { text ->
                     scope.launch {
@@ -250,12 +252,20 @@ fun ServerScreen(
                 },
             )
 
-            Spacer(Modifier.height(16.dp))
+            Box(
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .height(8.dp)
+                        .background(MaterialTheme.colorScheme.background),
+            )
 
             ServerLogsSection(
                 logs = recentServerLogs,
                 onShowMore = onShowAllLogs,
             )
+
+            Spacer(Modifier.height(16.dp))
         }
     }
 
@@ -375,12 +385,22 @@ private fun PendingApprovalsCard(
 }
 
 @Composable
-private fun PermissionWarningCard(onClick: () -> Unit) {
+private fun PermissionWarningCard(
+    onOpenAccessibilitySettings: () -> Unit,
+    onNavigateToPermissions: () -> Unit,
+) {
     CalloutCard(
         icon = Icons.Default.Warning,
         title = stringResource(R.string.permission_warning_title),
+        body = stringResource(R.string.permission_accessibility_rationale),
     ) {
-        TextButton(onClick = onClick) {
+        TextButton(onClick = onNavigateToPermissions) {
+            Text(stringResource(R.string.settings_permissions_title))
+        }
+        Button(
+            onClick = onOpenAccessibilitySettings,
+            shape = RoundedCornerShape(10.dp),
+        ) {
             Text(stringResource(R.string.permission_warning_action))
         }
     }

@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Minimalist smartphone silhouette -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M41,30 L67,30 A5,5 0 0,1 72,35 L72,73 A5,5 0 0,1 67,78 L41,78 A5,5 0 0,1 36,73 L36,35 A5,5 0 0,1 41,30 Z"
+        android:strokeWidth="3.6"
+        android:strokeColor="#FFFFFF" />
+    <!-- Home bar at bottom of phone -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M48,71.5 L60,71.5 A1.5,1.5 0 0,1 60,74.5 L48,74.5 A1.5,1.5 0 0,1 48,71.5 Z" />
+    <!-- Remote pulse / AI control node + arc inside screen -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M54,54 m-3.5,0 a3.5,3.5 0 1,0 7,0 a3.5,3.5 0 1,0 -7,0" />
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M46.5,47.5 A10.5,10.5 0 0,1 61.5,47.5"
+        android:strokeWidth="3.0"
+        android:strokeColor="#FFFFFF"
+        android:strokeLineCap="round" />
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M42,42 A17,17 0 0,1 66,42"
+        android:strokeWidth="2.8"
+        android:strokeColor="#D6E4FF"
+        android:strokeLineCap="round" />
+</vector>

@@ -250,10 +250,17 @@ class McpAccessibilityService : AccessibilityService() {
         return method
     }
 
-    private fun showToolCallIndicatorInternal(toolName: String) {
+    private fun showToolCallIndicatorInternal(
+        @Suppress("UNUSED_PARAMETER") toolName: String,
+    ) {
+        if (serverIndicatorActive) return
+        showIndicatorOverlay(ACTIVE_TOOL_TEXT)
+    }
+
+    private fun showIndicatorOverlay(text: String) {
         val windowManager = getSystemService(Context.WINDOW_SERVICE) as WindowManager
         val textView = (toolCallIndicatorView as? TextView) ?: createToolCallIndicatorView()
-        textView.text = "MCP controlling · ${formatToolName(toolName)}"
+        textView.text = text
         if (toolCallIndicatorView == null) {
             runCatching {
                 windowManager.addView(textView, createToolCallIndicatorLayoutParams())
@@ -263,6 +270,10 @@ class McpAccessibilityService : AccessibilityService() {
     }
 
     private fun removeToolCallIndicator() {
+        if (serverIndicatorActive) {
+            showIndicatorOverlay(SERVER_IDLE_TEXT)
+            return
+        }
         val view = toolCallIndicatorView ?: return
         toolCallIndicatorView = null
         val windowManager = getSystemService(Context.WINDOW_SERVICE) as WindowManager
@@ -276,6 +287,8 @@ class McpAccessibilityService : AccessibilityService() {
         return TextView(this).apply {
             setTextColor(Color.WHITE)
             textSize = TOOL_INDICATOR_TEXT_SIZE_SP
+            gravity = Gravity.CENTER
+            setLineSpacing(0f, TOOL_INDICATOR_LINE_SPACING_MULT)
             setPadding(horizontalPadding, verticalPadding, horizontalPadding, verticalPadding)
             background =
                 GradientDrawable().apply {
@@ -293,8 +306,7 @@ class McpAccessibilityService : AccessibilityService() {
                 WindowManager.LayoutParams.WRAP_CONTENT,
                 WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                    WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
-                    WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                    WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE,
                 PixelFormat.TRANSLUCENT,
             ).apply {
                 gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
@@ -402,12 +414,15 @@ class McpAccessibilityService : AccessibilityService() {
         private const val TAG = "MCP:AccessibilityService"
         private const val NOTIFICATION_TIMEOUT_MS = 100L
         private const val SCREENSHOT_TIMEOUT_MS = 5000L
-        private const val TOOL_INDICATOR_HORIZONTAL_PADDING_DP = 16
-        private const val TOOL_INDICATOR_VERTICAL_PADDING_DP = 8
-        private const val TOOL_INDICATOR_CORNER_RADIUS_DP = 18
-        private const val TOOL_INDICATOR_TOP_MARGIN_DP = 12
-        private const val TOOL_INDICATOR_TEXT_SIZE_SP = 13f
-        private const val TOOL_INDICATOR_BACKGROUND_COLOR = 0xE6212121.toInt()
+        private const val TOOL_INDICATOR_HORIZONTAL_PADDING_DP = 14
+        private const val TOOL_INDICATOR_VERTICAL_PADDING_DP = 5
+        private const val TOOL_INDICATOR_CORNER_RADIUS_DP = 14
+        private const val TOOL_INDICATOR_TOP_MARGIN_DP = 2
+        private const val TOOL_INDICATOR_TEXT_SIZE_SP = 11.5f
+        private const val TOOL_INDICATOR_LINE_SPACING_MULT = 1.2f
+        private const val TOOL_INDICATOR_BACKGROUND_COLOR = 0xE6111827.toInt()
+        private const val SERVER_IDLE_TEXT = "手机远控运行中 · 请勿锁屏或触碰"
+        private const val ACTIVE_TOOL_TEXT = "正在远程操作中 · 请勿锁屏或触碰"
 
         /**
          * Length of the QUIET GAP (no further window-structure events) that must elapse before the
@@ -431,6 +446,21 @@ class McpAccessibilityService : AccessibilityService() {
         @Volatile
         var inputMethodInstance: McpInputMethod? = null
             private set
+
+        @Volatile
+        private var serverIndicatorActive: Boolean = false
+
+        fun setServerActiveIndicator(active: Boolean) {
+            serverIndicatorActive = active
+            Handler(Looper.getMainLooper()).post {
+                val service = instance ?: return@post
+                if (active) {
+                    service.showIndicatorOverlay(SERVER_IDLE_TEXT)
+                } else {
+                    service.removeToolCallIndicator()
+                }
+            }
+        }
 
         fun showToolCallIndicator(toolName: String) {
             if (instance == null) return

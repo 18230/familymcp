@@ -58,6 +58,14 @@ class CloudflareTunnelProvider
         private var process: Process? = null
         private var stderrReaderJob: Job? = null
         private var processMonitorJob: Job? = null
+        private var reconnectJob: Job? = null
+
+        @Volatile
+        private var stopping = false
+        private var reconnectAttempt = 0
+        private var lastBinaryPath: String? = null
+        private var lastLocalPort: Int? = null
+        private var lastConfig: ServerConfig? = null
 
         override suspend fun start(
             localPort: Int,
@@ -72,10 +80,26 @@ class CloudflareTunnelProvider
                         return
                     }
 
-                when (config.cloudflareTunnelMode) {
-                    CloudflareTunnelMode.FREE -> startFreeTunnel(binaryPath, localPort, config)
-                    CloudflareTunnelMode.TOKEN -> startTokenTunnel(binaryPath, localPort, config)
-                }
+                stopping = false
+                reconnectAttempt = 0
+                reconnectJob?.cancel()
+                reconnectJob = null
+                lastBinaryPath = binaryPath
+                lastLocalPort = localPort
+                lastConfig = config
+
+                launchMode(binaryPath, localPort, config)
+            }
+        }
+
+        private fun launchMode(
+            binaryPath: String,
+            localPort: Int,
+            config: ServerConfig,
+        ) {
+            when (config.cloudflareTunnelMode) {
+                CloudflareTunnelMode.FREE -> startFreeTunnel(binaryPath, localPort, config)
+                CloudflareTunnelMode.TOKEN -> startTokenTunnel(binaryPath, localPort, config)
             }
         }
 
@@ -98,6 +122,7 @@ class CloudflareTunnelProvider
                 if (config.cloudflareTunnelExtraArgs.isNotBlank()) {
                     args.addAll(parseCommandLineArguments(config.cloudflareTunnelExtraArgs))
                 }
+                appendDefaultAndroidArgsIfAbsent(args)
                 val pb = ProcessBuilder(args)
                 pb.redirectErrorStream(false)
                 val proc = pb.start()
@@ -107,6 +132,7 @@ class CloudflareTunnelProvider
                     val match = TUNNEL_URL_REGEX.find(line)
                     if (match != null && _status.value is TunnelStatus.Connecting) {
                         val url = match.value
+                        reconnectAttempt = 0
                         Log.i(TAG, "Cloudflare tunnel URL: $url")
                         _status.value =
                             TunnelStatus.Connected(
@@ -152,6 +178,7 @@ class CloudflareTunnelProvider
                 if (config.cloudflareTunnelExtraArgs.isNotBlank()) {
                     args.addAll(parseCommandLineArguments(config.cloudflareTunnelExtraArgs))
                 }
+                appendDefaultAndroidArgsIfAbsent(args)
                 val pb = ProcessBuilder(args)
                 pb.redirectErrorStream(false)
                 val proc = pb.start()
@@ -182,6 +209,7 @@ class CloudflareTunnelProvider
             when (logMessageOf(line)) {
                 MSG_REGISTERED -> {
                     if (_status.value is TunnelStatus.Connecting) {
+                        reconnectAttempt = 0
                         _status.value =
                             TunnelStatus.Connected(
                                 endpoints = emptyList(),
@@ -210,19 +238,23 @@ class CloudflareTunnelProvider
 
         override suspend fun stop() {
             mutex.withLock {
-                val proc = process ?: return
-                stderrReaderJob?.cancel()
-                stderrReaderJob = null
+                stopping = true
+                reconnectJob?.cancel()
+                reconnectJob = null
                 processMonitorJob?.cancel()
                 processMonitorJob = null
+                stderrReaderJob?.cancel()
+                stderrReaderJob = null
 
-                proc.destroy()
-                withTimeoutOrNull(SHUTDOWN_TIMEOUT_MS) {
-                    @Suppress("BlockingMethodInNonBlockingContext")
-                    proc.waitFor()
-                } ?: proc.destroyForcibly()
-
-                process = null
+                val proc = process
+                if (proc != null) {
+                    proc.destroy()
+                    withTimeoutOrNull(SHUTDOWN_TIMEOUT_MS) {
+                        @Suppress("BlockingMethodInNonBlockingContext")
+                        proc.waitFor()
+                    } ?: proc.destroyForcibly()
+                    process = null
+                }
                 _status.value = TunnelStatus.Disconnected
             }
         }
@@ -266,15 +298,38 @@ class CloudflareTunnelProvider
                     @Suppress("BlockingMethodInNonBlockingContext")
                     val exitCode = proc.waitFor()
 
-                    if (isActive && _status.value !is TunnelStatus.Disconnected) {
-                        Log.w(TAG, "cloudflared process exited unexpectedly with code $exitCode")
-                        _status.value =
-                            TunnelStatus.Error(
-                                "cloudflared process exited unexpectedly (code $exitCode)",
-                            )
-                        mutex.withLock {
-                            process = null
-                        }
+                    if (isActive && !stopping) {
+                        Log.w(TAG, "cloudflared process exited unexpectedly with code $exitCode; scheduling reconnect")
+                        scheduleReconnect()
+                    }
+                }
+        }
+
+        private fun scheduleReconnect() {
+            reconnectJob?.cancel()
+            reconnectJob =
+                scope.launch {
+                    val shift = minOf(reconnectAttempt, MAX_BACKOFF_SHIFT)
+                    val delayMs = minOf(RECONNECT_BASE_DELAY_MS * (1L shl shift), RECONNECT_MAX_DELAY_MS)
+                    reconnectAttempt++
+
+                    mutex.withLock {
+                        if (stopping) return@launch
+                        stderrReaderJob?.cancel()
+                        stderrReaderJob = null
+                        process = null
+                        _status.value = TunnelStatus.Connecting
+                    }
+
+                    delay(delayMs)
+
+                    mutex.withLock {
+                        if (stopping || process != null) return@launch
+                        val binaryPath = lastBinaryPath ?: return@launch
+                        val localPort = lastLocalPort ?: return@launch
+                        val config = lastConfig ?: return@launch
+                        Log.i(TAG, "Reconnecting Cloudflare tunnel (attempt $reconnectAttempt)...")
+                        launchMode(binaryPath, localPort, config)
                     }
                 }
         }
@@ -390,6 +445,28 @@ class CloudflareTunnelProvider
                     args.add(current.toString())
                 }
                 return args
+            }
+
+            private const val DEFAULT_CLOUDFLARE_EDGE = "region1.v2.argotunnel.com:7844"
+            private const val DEFAULT_CLOUDFLARE_PROTOCOL = "http2"
+            private const val RECONNECT_BASE_DELAY_MS = 3_000L
+            private const val RECONNECT_MAX_DELAY_MS = 30_000L
+            private const val MAX_BACKOFF_SHIFT = 4
+
+            /**
+             * Android has no `/etc/resolv.conf`, so Go's pure-Go SRV lookup falls back to `[::1]:53`
+             * and fails. Passing `--edge` bypasses SRV discovery, and `--protocol http2` uses TCP 443
+             * instead of QUIC UDP which frequently times out on mobile networks and VPNs.
+             */
+            private fun appendDefaultAndroidArgsIfAbsent(args: MutableList<String>) {
+                if (!args.contains("--edge")) {
+                    args.add("--edge")
+                    args.add(DEFAULT_CLOUDFLARE_EDGE)
+                }
+                if (!args.contains("--protocol")) {
+                    args.add("--protocol")
+                    args.add(DEFAULT_CLOUDFLARE_PROTOCOL)
+                }
             }
         }
     }

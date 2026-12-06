@@ -5,12 +5,14 @@ package com.danielealbano.androidremotecontrolmcp.ui.screens
 import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Dns
-import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
@@ -23,6 +25,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.danielealbano.androidremotecontrolmcp.R
@@ -75,19 +78,24 @@ fun MainScreen(
             }
         },
         bottomBar = {
-            NavigationBar {
-                listOf(
-                    Triple(TopLevelRoute.Server, Icons.Default.Dns, stringResource(R.string.tab_server)),
-                    Triple(TopLevelRoute.Settings, Icons.Default.Settings, stringResource(R.string.tab_settings)),
-                    Triple(TopLevelRoute.About, Icons.Default.Info, stringResource(R.string.tab_about)),
-                ).forEach { (route, icon, label) ->
-                    NavigationBarItem(
-                        selected = selectedTabRoute == route.route,
-                        onClick = { selectedTabRoute = route.route },
-                        // Decorative: the label below says it
-                        icon = { Icon(icon, contentDescription = null) },
-                        label = { Text(label) },
-                    )
+            Column {
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant, thickness = 0.5.dp)
+                NavigationBar(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                    tonalElevation = 0.dp,
+                ) {
+                    listOf(
+                        Triple(TopLevelRoute.Server, Icons.Default.Dns, stringResource(R.string.tab_server)),
+                        Triple(TopLevelRoute.Settings, Icons.Default.Settings, stringResource(R.string.tab_settings)),
+                    ).forEach { (route, icon, label) ->
+                        NavigationBarItem(
+                            selected = selectedTabRoute == route.route,
+                            onClick = { selectedTabRoute = route.route },
+                            // Decorative: the label below says it
+                            icon = { Icon(icon, contentDescription = null) },
+                            label = { Text(label) },
+                        )
+                    }
                 }
             }
         },
@@ -130,10 +138,6 @@ fun MainScreen(
                     viewModel = viewModel,
                     arcTunnelViewModel = arcTunnelViewModel,
                 )
-            }
-
-            TopLevelRoute.About.route -> {
-                AboutScreen(modifier = Modifier.padding(paddingValues))
             }
 
             else -> {
